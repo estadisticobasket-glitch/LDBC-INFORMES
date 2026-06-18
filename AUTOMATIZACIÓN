@@ -1,0 +1,430 @@
+import React, { useState, useRef, useEffect } from 'react';
+
+// --- Iconos SVG ---
+const FileText = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>;
+const Users = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+const Clock = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+const Activity = ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>;
+
+export default function App() {
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [isCustomCategory, setIsCustomCategory] = useState(false);
+    const [statusMessage, setStatusMessage] = useState("");
+    
+    const [formData, setFormData] = useState({
+        fechaInform: '02 de junio de 2026',
+        fecha: '31 de mayo de 2026',
+        comisionadoNombre: 'Lic. Herlan B. Arandia Gonzales',
+        equipoA: 'SIXERS', provinciaA: 'VINTO', equipoB: 'CUBABOL', provinciaB: 'QUILLACOLLO',
+        categorRama: 'U-15', rama: 'VARONES', coliseo: 'BOLÍVAR', horaPartido: '19:00',
+        horaFinPartido: '22:18', equipoViaticos: 'SIXERS',
+        cuerpoTecnicoA: 'SI', jugadoresA: '12', uniformesA: 'ROJO', tarjetasA: 'SI', balonA: 'SI',
+        cuerpoTecnicoB: 'SI', jugadoresB: '10', uniformesB: 'BLANCO', tarjetasB: 'SI', balonB: 'NO',
+        arbitro1: 'MURILLO ARTURO', locArb1: 'CERCADO', hrLlegArb1: '18:15', evalArb1: '8',
+        arbitro2: 'KEA CRISTIAN', locArb2: 'CERCADO', hrLlegArb2: '18:25', evalArb2: '8',
+        ofMesa1: 'VENTURA ROSELIN', locMesa1: 'VINTO', hrLlegMesa1: '18:30', evalMesa1: '9',
+        ofMesa2: 'REQUE DENILSON', locMesa2: 'VINTO', hrLlegMesa2: '18:30', evalMesa2: '9',
+        ofMesa3: '', locMesa3: '', hrLlegMesa3: '', evalMesa3: '',
+        q1A: '16', q1B: '18', inc1: 'Ninguno.',
+        q2A: '23', q2B: '16', inc2: 'Ninguno.',
+        q3A: '21', q3B: '17', inc3: 'El jugador N° 15 de Sixers salió con su quinta falta.',
+        q4A: '14', q4B: '24', inc4: 'Los jugadores de Cubabol N° 4 y 17; y de Sixers N° 10, salieron con quinta falta.',
+        ot1A: '', ot1B: '', incOT1: '',
+        ot2A: '', ot2B: '', incOT2: '',
+        evaluacionOficiales: 'Desempeño adecuado de los árbitros y la mesa de control, sin novedades relevantes durante el encuentro.',
+    });
+    const pdfRef = useRef(null);
+
+    // Cargar la librería html2pdf dinámicamente
+    useEffect(() => {
+        if (typeof window.html2pdf === 'undefined') {
+            const script = document.createElement('script');
+            script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+            script.async = true;
+            document.body.appendChild(script);
+        }
+    }, []);
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const parseNum = (val) => parseInt(val) || 0;
+    const scoreTotalA = parseNum(formData.q1A) + parseNum(formData.q2A) + parseNum(formData.q3A) + parseNum(formData.q4A) + parseNum(formData.ot1A) + parseNum(formData.ot2A);
+    const scoreTotalB = parseNum(formData.q1B) + parseNum(formData.q2B) + parseNum(formData.q3B) + parseNum(formData.q4B) + parseNum(formData.ot1B) + parseNum(formData.ot2B);
+    
+    const getGanador = (a, b) => {
+        if (parseNum(a) > parseNum(b)) return formData.equipoA;
+        if (parseNum(b) > parseNum(a)) return formData.equipoB;
+        return 'EMPATE';
+    };
+    const ganadorPartido = getGanador(scoreTotalA, scoreTotalB);
+
+    const handleDownloadPDF = () => {
+        if (typeof window.html2pdf === 'undefined') {
+            setStatusMessage('La librería PDF aún se está cargando. Intente en unos segundos.');
+            setTimeout(() => setStatusMessage(""), 4000);
+            return;
+        }
+        
+        setIsGenerating(true);
+        setStatusMessage("Generando documento, por favor espere...");
+        const element = pdfRef.current;
+        
+        const opt = {
+            margin:       0, 
+            filename:     `Informe_${formData.equipoA}_vs_${formData.equipoB}.pdf`,
+            image:        { type: 'jpeg', quality: 1 },
+            html2canvas:  { scale: 2, useCORS: true, letterRendering: true, scrollY: 0 },
+            jsPDF:        { unit: 'px', format: [816, 1056], orientation: 'portrait' }
+        };
+
+        window.html2pdf().set(opt).from(element).save().then(() => {
+            setIsGenerating(false);
+            setStatusMessage("¡Documento descargado con éxito!");
+            setTimeout(() => setStatusMessage(""), 3000);
+        }).catch(err => {
+            console.error("Error al generar PDF:", err);
+            setIsGenerating(false);
+            setStatusMessage("Error al generar el documento.");
+            setTimeout(() => setStatusMessage(""), 4000);
+        });
+    };
+
+    const InputGroup = ({ label, name, type = 'text', className = '', placeholder='', min, max }) => (
+        <div className={`flex flex-col ${className}`}>
+            <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">{label}</label>
+            <input
+                type={type}
+                name={name}
+                value={formData[name]}
+                onChange={handleChange}
+                placeholder={placeholder}
+                autoComplete="off"
+                spellCheck="false"
+                min={min}
+                max={max}
+                className="px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all w-full"
+            />
+        </div>
+    );
+
+    return (
+        <div className="h-screen w-full bg-gray-200 p-2 flex flex-col xl:flex-row gap-2 font-sans overflow-hidden">
+            
+            {/* Panel de Formulario */}
+            <div className="w-full xl:w-5/12 bg-white rounded-lg shadow-md flex flex-col h-full border border-gray-300 overflow-hidden">
+                <div className="bg-slate-800 text-white p-3 flex justify-between items-center shrink-0">
+                    <div className="flex items-center gap-2">
+                        <FileText size={20} className="text-blue-400" />
+                        <h1 className="text-base font-bold tracking-wide">SISTEMA DE INFORMES</h1>
+                    </div>
+                </div>
+                <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 custom-scrollbar">
+                    <div className="bg-white p-4 rounded border border-gray-200 shadow-sm">
+                        <h2 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-b pb-2">
+                            <FileText size={16} className="text-slate-500"/> Información General
+                        </h2>
+                        <div className="grid grid-cols-2 gap-3">
+                            <InputGroup label="Fecha Documento" name="fechaInform" />
+                            <InputGroup label="Fecha Partido" name="fecha" />
+                            <InputGroup label="Comisionado a Cargo" name="comisionadoNombre" className="col-span-2" />
+                            
+                            <div className="flex flex-col">
+                                <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">Categoría</label>
+                                {isCustomCategory ? (
+                                    <div className="flex gap-1">
+                                        <input
+                                            type="text"
+                                            name="categorRama"
+                                            value={formData.categorRama}
+                                            onChange={handleChange}
+                                            className="px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-1 focus:ring-blue-500 w-full"
+                                        />
+                                        <button type="button" onClick={() => { setIsCustomCategory(false); setFormData(prev => ({...prev, categorRama: 'U-15'})); }} className="bg-gray-200 px-2 rounded text-xs hover:bg-gray-300 transition-colors"> ✕ </button>
+                                    </div>
+                                ) : (
+                                    <select
+                                        value={formData.categorRama}
+                                        onChange={(e) => {
+                                            if (e.target.value === 'OTRA') { setIsCustomCategory(true); setFormData(prev => ({...prev, categorRama: ''})); }
+                                            else { setFormData(prev => ({...prev, categorRama: e.target.value})); }
+                                        }}
+                                        className="px-2 py-1.5 border border-gray-300 rounded text-sm bg-white w-full"
+                                    >
+                                        <option value="U-11">U-11</option><option value="U-13">U-13</option><option value="U-15">U-15</option>
+                                        <option value="U-17">U-17</option><option value="U-19">U-19</option><option value="PRIMERA DE HONOR">PRIMERA DE HONOR</option>
+                                        <option value="OTRA"> ➕  Otra (Manual)...</option>
+                                    </select>
+                                )}
+                            </div>
+                            <div className="flex flex-col">
+                                <label className="text-[10px] font-bold text-gray-500 mb-1 uppercase tracking-wider">Rama</label>
+                                <select name="rama" value={formData.rama} onChange={handleChange} className="px-2 py-1.5 border border-gray-300 rounded text-sm bg-white w-full">
+                                    <option value="VARONES">VARONES</option><option value="DAMAS">DAMAS</option>
+                                </select>
+                            </div>
+                            <InputGroup label="Coliseo" name="coliseo" />
+                            <InputGroup label="Hora Prog." name="horaPartido" type="time" />
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-4 rounded border border-gray-200 shadow-sm">
+                        <h2 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-b pb-2">
+                            <Users size={16} className="text-slate-500"/> Equipos y Actuaciones
+                        </h2>
+                        <div className="space-y-4">
+                            <div className="p-2 border rounded bg-blue-50/50">
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <InputGroup label="Equipo A" name="equipoA" />
+                                    <InputGroup label="Provincia A" name="provinciaA" />
+                                </div>
+                                <div className="grid grid-cols-5 gap-2">
+                                    <InputGroup label="C. Técnico" name="cuerpoTecnicoA" placeholder="SI/NO"/>
+                                    <InputGroup label="Jugadores" name="jugadoresA" type="number"/>
+                                    <InputGroup label="Uniformes" name="uniformesA" placeholder="Color"/>
+                                    <InputGroup label="Tarjetas" name="tarjetasA" placeholder="SI/NO"/>
+                                    <InputGroup label="Balón" name="balonA" placeholder="SI/NO"/>
+                                </div>
+                            </div>
+                            <div className="p-2 border rounded bg-red-50/50">
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <InputGroup label="Equipo B" name="equipoB" />
+                                    <InputGroup label="Provincia B" name="provinciaB" />
+                                </div>
+                                <div className="grid grid-cols-5 gap-2">
+                                    <InputGroup label="C. Técnico" name="cuerpoTecnicoB" placeholder="SI/NO"/>
+                                    <InputGroup label="Jugadores" name="jugadoresB" type="number"/>
+                                    <InputGroup label="Uniformes" name="uniformesB" placeholder="Color"/>
+                                    <InputGroup label="Tarjetas" name="tarjetasB" placeholder="SI/NO"/>
+                                    <InputGroup label="Balón" name="balonB" placeholder="SI/NO"/>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-4 rounded border border-gray-200 shadow-sm">
+                        <h2 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-b pb-2">
+                            <Clock size={16} className="text-slate-500"/> Oficiales de Juego
+                        </h2>
+                        <div className="space-y-2">
+                            <div className="grid grid-cols-12 gap-2">
+                                <div className="col-span-4"><InputGroup label="Árbitro 1" name="arbitro1" /></div>
+                                <div className="col-span-3"><InputGroup label="Origen" name="locArb1" /></div>
+                                <div className="col-span-3"><InputGroup label="Lleg." name="hrLlegArb1" type="time" /></div>
+                                <div className="col-span-2"><InputGroup label="Eval." name="evalArb1" type="number" min="1" max="10" placeholder="1-10" /></div>
+                            </div>
+                            <div className="grid grid-cols-12 gap-2">
+                                <div className="col-span-4"><InputGroup label="Árbitro 2" name="arbitro2" /></div>
+                                <div className="col-span-3"><InputGroup label="Origen" name="locArb2" /></div>
+                                <div className="col-span-3"><InputGroup label="Lleg." name="hrLlegArb2" type="time" /></div>
+                                <div className="col-span-2"><InputGroup label="Eval." name="evalArb2" type="number" min="1" max="10" placeholder="1-10" /></div>
+                            </div>
+                            <div className="grid grid-cols-12 gap-2">
+                                <div className="col-span-4"><InputGroup label="Oficial M. 1" name="ofMesa1" /></div>
+                                <div className="col-span-3"><InputGroup label="Origen" name="locMesa1" /></div>
+                                <div className="col-span-3"><InputGroup label="Lleg." name="hrLlegMesa1" type="time" /></div>
+                                <div className="col-span-2"><InputGroup label="Eval." name="evalMesa1" type="number" min="1" max="10" placeholder="1-10" /></div>
+                            </div>
+                            <div className="grid grid-cols-12 gap-2">
+                                <div className="col-span-4"><InputGroup label="Oficial M. 2" name="ofMesa2" /></div>
+                                <div className="col-span-3"><InputGroup label="Origen" name="locMesa2" /></div>
+                                <div className="col-span-3"><InputGroup label="Lleg." name="hrLlegMesa2" type="time" /></div>
+                                <div className="col-span-2"><InputGroup label="Eval." name="evalMesa2" type="number" min="1" max="10" placeholder="1-10" /></div>
+                            </div>
+                            <div className="grid grid-cols-12 gap-2">
+                                <div className="col-span-4"><InputGroup label="Oficial M. 3" name="ofMesa3" /></div>
+                                <div className="col-span-3"><InputGroup label="Origen" name="locMesa3" /></div>
+                                <div className="col-span-3"><InputGroup label="Lleg." name="hrLlegMesa3" type="time" /></div>
+                                <div className="col-span-2"><InputGroup label="Eval." name="evalMesa3" type="number" min="1" max="10" placeholder="1-10" /></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white p-4 rounded border border-gray-200 shadow-sm">
+                        <h2 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-b pb-2">
+                            <Activity size={16} className="text-slate-500"/> Score Final e Incidencias
+                        </h2>
+                        <div className="bg-slate-800 text-white p-3 rounded mb-4 flex justify-between items-center">
+                            <span className="font-bold">TOTAL:</span>
+                            <div className="flex gap-4 items-center">
+                                <span className="text-blue-300 font-bold">{formData.equipoA}: <span className="text-xl text-white">{scoreTotalA}</span></span>
+                                <span className="text-red-300 font-bold">{formData.equipoB}: <span className="text-xl text-white">{scoreTotalB}</span></span>
+                            </div>
+                        </div>
+                        <div className="space-y-3">
+                            <div className="grid grid-cols-12 gap-2 border-b pb-2"><div className="col-span-2"><InputGroup label="Q1 Eq A" name="q1A" type="number" /></div><div className="col-span-2"><InputGroup label="Q1 Eq B" name="q1B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias 1Q" name="inc1" /></div></div>
+                            <div className="grid grid-cols-12 gap-2 border-b pb-2"><div className="col-span-2"><InputGroup label="Q2 Eq A" name="q2A" type="number" /></div><div className="col-span-2"><InputGroup label="Q2 Eq B" name="q2B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias 2Q" name="inc2" /></div></div>
+                            <div className="grid grid-cols-12 gap-2 border-b pb-2"><div className="col-span-2"><InputGroup label="Q3 Eq A" name="q3A" type="number" /></div><div className="col-span-2"><InputGroup label="Q3 Eq B" name="q3B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias 3Q" name="inc3" /></div></div>
+                            <div className="grid grid-cols-12 gap-2 border-b pb-2"><div className="col-span-2"><InputGroup label="Q4 Eq A" name="q4A" type="number" /></div><div className="col-span-2"><InputGroup label="Q4 Eq B" name="q4B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias 4Q" name="inc4" /></div></div>
+                            <div className="grid grid-cols-12 gap-2 border-b pb-2"><div className="col-span-2"><InputGroup label="OT1 Eq A" name="ot1A" type="number" /></div><div className="col-span-2"><InputGroup label="OT1 Eq B" name="ot1B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias OT1" name="incOT1" /></div></div>
+                            <div className="grid grid-cols-12 gap-2"><div className="col-span-2"><InputGroup label="OT2 Eq A" name="ot2A" type="number" /></div><div className="col-span-2"><InputGroup label="OT2 Eq B" name="ot2B" type="number" /></div><div className="col-span-8"><InputGroup label="Incidencias OT2" name="incOT2" /></div></div>
+                        </div>
+                        <div className="grid grid-cols-12 gap-2 mt-4 pt-3 border-t">
+                            <div className="col-span-6"><InputGroup label="Hora Final Partido" name="horaFinPartido" type="time" /></div>
+                            <div className="col-span-12 mt-2"><InputGroup label="Evaluación de Árbitros y Oficiales" name="evaluacionOficiales" /></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Panel de Vista Previa y PDF */}
+            <div className="w-full xl:w-7/12 flex flex-col h-full bg-white rounded-lg shadow-md border border-gray-300 overflow-hidden">
+                <div className="bg-slate-800 text-white p-3 flex justify-between items-center shrink-0">
+                    <div className="flex items-center gap-4">
+                        <h2 className="text-base font-bold">Vista Previa</h2>
+                        {statusMessage && (
+                            <span className="text-xs bg-slate-700 px-2 py-1 rounded text-blue-200 animate-pulse">
+                                {statusMessage}
+                            </span>
+                        )}
+                    </div>
+                    <button 
+                        onClick={handleDownloadPDF} 
+                        disabled={isGenerating} 
+                        className={`px-4 py-1.5 rounded text-sm font-medium transition-colors ${isGenerating ? 'bg-slate-600 cursor-not-allowed' : 'bg-red-600 hover:bg-red-700'} text-white shadow-sm`}
+                    >
+                        {isGenerating ? 'Generando...' : 'Descargar PDF'}
+                    </button>
+                </div>
+                
+                <div className="flex-1 bg-gray-300 overflow-auto flex justify-center p-6 relative custom-scrollbar">
+                    {/* Contenedor del PDF (Tamaño Carta Fijo) */}
+                    <div 
+                        ref={pdfRef} 
+                        className="bg-white shadow-xl relative shrink-0 text-black mx-auto overflow-hidden" 
+                        style={{
+                            width: '816px', 
+                            height: '1056px', 
+                            fontFamily: "'Times New Roman', serif", 
+                            padding: '56px 56px 56px 75px', 
+                            boxSizing: 'border-box'
+                        }}
+                    >
+                        <div className="text-[9.5pt] leading-[1.15]">
+                            <div className="mb-2"><p>Cochabamba, {formData.fechaInform}</p></div>
+                            <div className="mb-2">
+                                <p>Señor</p>
+                                <p className="font-bold">Lic. Saúl Villarroel Valencia</p>
+                                <p className="font-bold">PRESIDENTE ASOCIACIÓN DEPARTAMENTAL DE BASQUETBOL COCHABAMBA</p>
+                                <p>Presente.</p>
+                            </div>
+                            <div className="mb-3 font-bold underline uppercase tracking-wide">
+                                REF.: PARTIDO {formData.categorRama} {formData.rama}: {formData.equipoA} VS. {formData.equipoB}
+                            </div>
+                            <div className="mb-2">De mi mayor consideración:</div>
+                            <div className="mb-2">
+                                <p className="font-bold underline mb-1">ANTECEDENTES</p>
+                                <p className="text-justify">
+                                    En fecha {formData.fecha} en el Coliseo "{formData.coliseo}", se desarrolló el encuentro entre los clubes de {formData.equipoA} - {formData.provinciaA} VS. {formData.equipoB} - {formData.provinciaB}, Categoría {formData.categorRama} Rama {formData.rama}, programado para las {formData.horaPartido}, informando lo siguiente:
+                                </p>
+                            </div>
+                            
+                            <div className="mb-2">
+                                <p className="font-bold underline mb-1">DESARROLLO</p>
+                                <p className="text-justify mb-1.5"><strong>1. ACTUACIONES REGLAMENTARIAS:</strong> Se procedió a la revisión de la documentación (nómina y tarjetas de actuación), la cual se detalla a continuación:</p>
+                                <table className="w-full border-collapse mb-2.5 text-[9pt] text-center">
+                                    <thead className="bg-gray-100">
+                                        <tr>
+                                            <th className="border border-black py-0.5">CLUB</th>
+                                            <th className="border border-black py-0.5">C. TÉCNICO</th>
+                                            <th className="border border-black py-0.5">JUGADORES</th>
+                                            <th className="border border-black py-0.5">UNIFORMES</th>
+                                            <th className="border border-black py-0.5">TARJETAS</th>
+                                            <th className="border border-black py-0.5">BALÓN</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td className="border border-black py-0.5">{formData.equipoA}</td>
+                                            <td className="border border-black py-0.5">{formData.cuerpoTecnicoA}</td>
+                                            <td className="border border-black py-0.5">{formData.jugadoresA}</td>
+                                            <td className="border border-black py-0.5">{formData.uniformesA}</td>
+                                            <td className="border border-black py-0.5">{formData.tarjetasA}</td>
+                                            <td className="border border-black py-0.5">{formData.balonA}</td>
+                                        </tr>
+                                        <tr>
+                                            <td className="border border-black py-0.5">{formData.equipoB}</td>
+                                            <td className="border border-black py-0.5">{formData.cuerpoTecnicoB}</td>
+                                            <td className="border border-black py-0.5">{formData.jugadoresB}</td>
+                                            <td className="border border-black py-0.5">{formData.uniformesB}</td>
+                                            <td className="border border-black py-0.5">{formData.tarjetasB}</td>
+                                            <td className="border border-black py-0.5">{formData.balonB}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                                
+                                <p className="text-justify mb-1.5"><strong>2. OFICIALES DE JUEGO:</strong></p>
+                                <table className="w-full border-collapse mb-2.5 text-[9pt] text-center">
+                                    <thead className="bg-gray-100">
+                                        <tr>
+                                            <th className="border border-black py-0.5">Nº</th>
+                                            <th className="border border-black py-0.5">NOMBRE</th>
+                                            <th className="border border-black py-0.5">CARGO</th>
+                                            <th className="border border-black py-0.5">LLEGADA</th>
+                                            <th className="border border-black py-0.5">EVAL.</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td className="border border-black py-0.5">1</td><td className="border border-black py-0.5">{formData.arbitro1}</td><td className="border border-black py-0.5">ARBITRO</td><td className="border border-black py-0.5">{formData.hrLlegArb1}</td><td className="border border-black py-0.5">{formData.evalArb1}</td></tr>
+                                        <tr><td className="border border-black py-0.5">2</td><td className="border border-black py-0.5">{formData.arbitro2}</td><td className="border border-black py-0.5">ARBITRO</td><td className="border border-black py-0.5">{formData.hrLlegArb2}</td><td className="border border-black py-0.5">{formData.evalArb2}</td></tr>
+                                        <tr><td className="border border-black py-0.5">3</td><td className="border border-black py-0.5">{formData.ofMesa1}</td><td className="border border-black py-0.5">MESA</td><td className="border border-black py-0.5">{formData.hrLlegMesa1}</td><td className="border border-black py-0.5">{formData.evalMesa1}</td></tr>
+                                        <tr><td className="border border-black py-0.5">4</td><td className="border border-black py-0.5">{formData.ofMesa2}</td><td className="border border-black py-0.5">MESA</td><td className="border border-black py-0.5">{formData.hrLlegMesa2}</td><td className="border border-black py-0.5">{formData.evalMesa2}</td></tr>
+                                        <tr><td className="border border-black py-0.5">5</td><td className="border border-black py-0.5">{formData.ofMesa3}</td><td className="border border-black py-0.5">MESA</td><td className="border border-black py-0.5">{formData.hrLlegMesa3}</td><td className="border border-black py-0.5">{formData.evalMesa3}</td></tr>
+                                    </tbody>
+                                </table>
+                                
+                                <p className="text-justify mb-1.5"><strong>3. DESARROLLO:</strong></p>
+                                <table className="w-full border-collapse mb-2.5 text-[9pt] text-center">
+                                    <thead className="bg-gray-100">
+                                        <tr>
+                                            <th className="border border-black py-0.5">CUARTO</th>
+                                            <th className="border border-black py-0.5">{formData.equipoA}</th>
+                                            <th className="border border-black py-0.5">{formData.equipoB}</th>
+                                            <th className="border border-black py-0.5">INCIDENCIAS</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td className="border border-black py-0.5">1</td><td className="border border-black py-0.5">{formData.q1A}</td><td className="border border-black py-0.5">{formData.q1B}</td><td className="border border-black py-0.5 px-2 text-left">{formData.inc1}</td></tr>
+                                        <tr><td className="border border-black py-0.5">2</td><td className="border border-black py-0.5">{formData.q2A}</td><td className="border border-black py-0.5">{formData.q2B}</td><td className="border border-black py-0.5 px-2 text-left">{formData.inc2}</td></tr>
+                                        <tr><td className="border border-black py-0.5">3</td><td className="border border-black py-0.5">{formData.q3A}</td><td className="border border-black py-0.5">{formData.q3B}</td><td className="border border-black py-0.5 px-2 text-left">{formData.inc3}</td></tr>
+                                        <tr><td className="border border-black py-0.5">4</td><td className="border border-black py-0.5">{formData.q4A}</td><td className="border border-black py-0.5">{formData.q4B}</td><td className="border border-black py-0.5 px-2 text-left">{formData.inc4}</td></tr>
+                                        {(formData.ot1A || formData.ot1B) && <tr><td className="border border-black py-0.5">OT1</td><td className="border border-black py-0.5">{formData.ot1A || 0}</td><td className="border border-black py-0.5">{formData.ot1B || 0}</td><td className="border border-black py-0.5 px-2 text-left">{formData.incOT1}</td></tr>}
+                                        {(formData.ot2A || formData.ot2B) && <tr><td className="border border-black py-0.5">OT2</td><td className="border border-black py-0.5">{formData.ot2A || 0}</td><td className="border border-black py-0.5">{formData.ot2B || 0}</td><td className="border border-black py-0.5 px-2 text-left">{formData.incOT2}</td></tr>}
+                                        <tr className="bg-gray-100">
+                                            <td className="border border-black py-0.5 font-bold">TOTAL</td>
+                                            <td className="border border-black py-0.5 font-bold">{scoreTotalA}</td>
+                                            <td className="border border-black py-0.5 font-bold">{scoreTotalB}</td>
+                                            <td className="border border-black py-0.5"></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <div className="mt-3">
+                                <p className="font-bold underline mb-1">CONCLUSIÓN</p>
+                                <p className="text-justify mb-1.5">
+                                    El encuentro finalizó a las {formData.horaFinPartido}, siendo ganador: <span className="font-bold">{ganadorPartido}</span>. 
+                                    Evaluación: {formData.evaluacionOficiales}
+                                </p>
+                            </div>
+                            
+                            <div className="text-center mt-12">
+                                <p>______________________________________</p>
+                                <p className="font-bold mt-1 uppercase">{formData.comisionadoNombre}</p>
+                                <p>COMISIONADO TÉCNICO</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <style>{`
+                .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+                .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+                .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+            `}</style>
+        </div>
+    );
+}
